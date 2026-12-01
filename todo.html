@@ -56,11 +56,18 @@ h2 button{border:0;background:none;color:var(--g);font-size:13px;cursor:pointer}
 .donebox{display:flex;flex-wrap:wrap;gap:4px;font-size:22px;margin-top:4px}
 .doneitem{font-size:13px;color:var(--sub);padding:3px 0}
 .tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,253,249,.96);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-.tabs button{flex:1;max-width:173px;background:none;border:0;padding:12px 0 10px;font-size:13px;color:var(--sub);cursor:pointer}
+.tabs button{flex:1;max-width:130px;background:none;border:0;padding:12px 0 10px;font-size:13px;color:var(--sub);cursor:pointer}
 .tabs button .ic{display:block;font-size:20px;margin-bottom:2px}
 .tabs button.on{color:var(--g);font-weight:700}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--g);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;white-space:nowrap}
 .toast.on{opacity:1}
+.wins input{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fff;color:var(--ink);margin-bottom:6px}
+.count{font-size:34px;font-weight:700;color:var(--g);line-height:1.1}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
+.cats button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:13px;cursor:pointer;color:var(--ink)}
+.cats button.on{background:var(--g);border-color:var(--g);color:#fff}
+.tick{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}
+.tick input{width:22px;height:22px;accent-color:var(--g)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6}
 </style>
 </head>
@@ -70,6 +77,7 @@ h2 button{border:0;background:none;color:var(--g);font-size:13px;cursor:pointer}
   <button data-tab="today"><span class="ic">☀️</span>오늘</button>
   <button data-tab="all"><span class="ic">📥</span>전체</button>
   <button data-tab="done"><span class="ic">🌈</span>한 일</button>
+  <button data-tab="month"><span class="ic">🎯</span>이번 달</button>
 </nav>
 <div class="toast" id="toast"></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -84,6 +92,11 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 let S={tasks:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&s.tasks)S=s}catch(e){}
+S.wins=S.wins||{}; S.months=S.months||{}; S.celebrate=S.celebrate||"";
+const CATS=[["create","🎨 창작"],["career","💼 커리어"],["money","💶 돈"],["health","🌱 건강"],["people","🤝 관계"],["exp","🧭 경험"]];
+const ym=()=>today().slice(0,7);
+const mon=()=>S.months[ym()]||(S.months[ym()]={goals:[],date:false,dateNote:""});
+const plus6=()=>{const d=new Date();d.setMonth(d.getMonth()+6);return dk(d)};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("저장이 안 돼. 홈 화면 앱으로 열어 줘")}}
 function toast(t){const el=document.getElementById("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),1800)}
 
@@ -149,7 +162,9 @@ function taskHTML(t){
 
 function renderToday(){
   const td=open().filter(isToday), doneToday=S.tasks.filter(t=>t.done===today());
+  const hr=new Date().getHours();
   let h=`<h1>오늘</h1><div class="sub">오늘은 ${TODAY_MAX}개까지만. 나머지는 전체에서 기다려.</div>
+  ${hr<12?`<div class="card" style="margin-bottom:12px">☀️ <b>폰 보기 전에 먼저 만들기.</b> 포일 한 장, 문장 한 줄, 선 하나면 돼.</div>`:""}
   <div class="cap"><input id="capIn" placeholder="생각나는 거 바로 적기" enterkeyhint="done"><button id="capBtn">+</button></div>
   <div class="hint">분류하지 않아도 돼. 적기만 하면 돼.</div>`;
   if(!td.length)h+=`<div class="empty">오늘 할 일이 비어 있어. 전체 탭에서 ☀️를 눌러 1~3개만 데려와.<br>아무것도 안 데려와도 괜찮은 날이야.</div>`;
@@ -158,6 +173,10 @@ function renderToday(){
       <button class="big plain" id="lowBtn">🪫 힘이 없어, 쉬운 거 하나만</button>`;
   if(pickText)h+=`<div class="pick">${pickText}</div>`;
   if(doneToday.length)h+=`<h2>오늘 한 것</h2><div class="donebox">${doneToday.map(t=>`<span title="${esc(t.text)}">${t.sticker}</span>`).join("")}</div>`;
+  const w=S.wins[today()]||["","",""];
+  h+=`<h2>오늘의 작은 성취 3개 <span style="font-weight:400">아주 작아도 돼</span></h2><div class="wins">
+    ${[0,1,2].map(i=>`<input data-win="${i}" value="${esc(w[i]||"")}" placeholder="${["예: 출근했다","예: 약 먹었다","예: 포일 구겼다"][i]}">`).join("")}</div>
+    <div class="hint">쉰 것도 성취야. 죄책감 없이 쉬었다면 그것도 적어.</div>`;
   return h;
 }
 function renderAll(){
@@ -184,6 +203,37 @@ function renderDone(){
   return h;
 }
 
+function renderMonth(){
+  const m=mon(), c=S.celebrate;
+  let h=`<h1>이번 달</h1><div class="sub">${today().slice(0,4)}년 ${+today().slice(5,7)}월</div>`;
+  // celebration
+  h+=`<h2>🎉 축하할 날</h2><div class="card">`;
+  if(c){const left=Math.ceil((new Date(c)-new Date(today()))/86400000);
+    h+= left>0?`<div class="count">D-${left}</div><div>${c}까지. 그날 지금까지 온 길을 축하하자.</div>`
+              :`<div class="count">🎉 오늘이야!</div><div>여기까지 온 걸 축하해. 한 일 탭을 쭉 내려 봐.</div>`;
+    h+=`<div class="hint" style="margin-top:8px">날짜 바꾸기 <input type="date" id="celIn" value="${c}" style="border:1px solid var(--line);border-radius:8px;padding:4px 6px"></div>`;
+  } else h+=`6개월 뒤를 축하할 날로 정해 둬. 목표가 아니라 "여기까지 왔다"를 축하하는 날이야.<button class="big" id="celSet">${plus6()}로 정하기</button>`;
+  h+=`</div>`;
+  // goals
+  h+=`<h2>🎯 이번 달 목표 <span style="font-weight:400">1~2개만</span></h2><div class="card">`;
+  m.goals.forEach((g,i)=>{h+=`<label class="tick" style="margin-bottom:8px"><input type="checkbox" data-goal="${i}" ${g.done?"checked":""}><span>${(CATS.find(x=>x[0]===g.cat)||["",""])[1]} ${esc(g.text)}</span>
+    <button data-gdel="${i}" style="margin-left:auto;border:0;background:none;color:var(--sub);cursor:pointer">×</button></label>`});
+  if(m.goals.length<2){
+    h+=`<div class="cats">${CATS.map(([k,l])=>`<button data-cat="${k}" class="${goalCat===k?"on":""}">${l}</button>`).join("")}</div>
+      <div class="cap"><input id="goalIn" placeholder="영역 고르고 목표 하나 (작게)"><button id="goalAdd">+</button></div>`;
+  } else h+=`<div class="hint">2개면 충분해. 6개 영역 다 채우지 않아도 돼.</div>`;
+  h+=`</div>`;
+  // creative date
+  h+=`<h2>🚶 혼자 창작 데이트 <span style="font-weight:400">한 달에 한 번</span></h2><div class="card">
+    <label class="tick"><input type="checkbox" id="dateChk" ${m.date?"checked":""}><span>${m.date?"다녀왔어 🌷":"아직 안 갔어"}</span></label>
+    <input class="note" id="dateNote" value="${esc(m.dateNote)}" placeholder="어디 갔는지, 뭐가 눈에 걸렸는지" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-top:8px;font-size:15px">
+    <div class="hint" style="margin-top:6px">서점, 미술관, 철물점, 재료 가게, 처음 가 보는 동네.</div></div>`;
+  // wins this month
+  const wins=Object.entries(S.wins).filter(([d])=>d.startsWith(ym())).flatMap(([d,a])=>a.filter(Boolean).map(x=>[d,x]));
+  h+=`<h2>✨ 이번 달 작은 성취 ${wins.length}개</h2><div class="card">${wins.length?wins.reverse().map(([d,x])=>`<div class="doneitem">${d.slice(8)}일 · ${esc(x)}</div>`).join(""):"오늘 탭 맨 아래에 적으면 여기 쌓여."}</div>`;
+  return h;
+}
+let goalCat="create";
 function pick(low){
   let pool=open().filter(isToday); if(!pool.length)pool=open().filter(t=>!isSomeday(t));
   if(low)pool=pool.filter(t=>t.energy==="low"||t.size==="s");
@@ -202,7 +252,7 @@ function csv(){const rows=[["할 일","상태","만든 날","끝낸 날","첫 �
 
 function render(){
   const w=document.getElementById("wrap");
-  w.innerHTML=tab==="today"?renderToday():tab==="all"?renderAll():renderDone();
+  w.innerHTML=tab==="today"?renderToday():tab==="all"?renderAll():tab==="month"?renderMonth():renderDone();
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   const $=id=>document.getElementById(id);
   const cap=$("capIn"); if(cap){cap.onkeydown=e=>{if(e.key==="Enter"){add(cap.value);setTimeout(()=>$("capIn")&&$("capIn").focus(),0)}};$("capBtn").onclick=()=>add(cap.value)}
@@ -221,13 +271,25 @@ function render(){
     w.querySelector("[data-close]").onclick=()=>{openId=null;render()};
     w.querySelector("[data-del]").onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!==openId);openId=null;save();render()};
   }
+  w.querySelectorAll("[data-win]").forEach(i=>i.oninput=()=>{const a=(S.wins[today()]||["","",""]).slice();a[+i.dataset.win]=i.value;S.wins[today()]=a;clearTimeout(i._t);i._t=setTimeout(save,400)});
+  if(tab==="month"){const m=mon();
+    if($("celSet"))$("celSet").onclick=()=>{S.celebrate=plus6();save();render()};
+    if($("celIn"))$("celIn").onchange=e=>{if(e.target.value){S.celebrate=e.target.value;save();render()}};
+    w.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{goalCat=b.dataset.cat;render()});
+    const ga=()=>{const v=$("goalIn").value.trim();if(!v)return;m.goals.push({text:v,cat:goalCat,done:false});save();render()};
+    if($("goalAdd")){$("goalAdd").onclick=ga;$("goalIn").onkeydown=e=>{if(e.key==="Enter")ga()}}
+    w.querySelectorAll("[data-goal]").forEach(c=>c.onchange=()=>{m.goals[+c.dataset.goal].done=c.checked;save();if(c.checked)toast("🎯 목표 달성!");render()});
+    w.querySelectorAll("[data-gdel]").forEach(b=>b.onclick=e=>{e.preventDefault();m.goals.splice(+b.dataset.gdel,1);save();render()});
+    $("dateChk").onchange=e=>{m.date=e.target.checked;save();if(m.date)toast("🌷 창작 데이트 완료");render()};
+    $("dateNote").oninput=e=>{m.dateNote=e.target.value;clearTimeout(e.target._t);e.target._t=setTimeout(save,400)};
+  }
   if($("pickBtn")){$("pickBtn").onclick=()=>pick(false);$("lowBtn").onclick=()=>pick(true)}
   if($("csv")){$("csv").onclick=()=>download(`할일_${today()}.csv`,csv(),"text/csv;charset=utf-8");
     $("backup").onclick=()=>download(`할일_백업_${today()}.json`,JSON.stringify(S),"application/json");
     $("restore").onclick=()=>$("fileIn").click()}
 }
 document.getElementById("fileIn").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s||!Array.isArray(s.tasks))throw 0;S=s;save();toast("복원했어");render()}catch(_){toast("백업 파일이 아니야")}e.target.value=""};r.readAsText(f)};
+  r.onload=()=>{try{const s=JSON.parse(r.result);if(!s||!Array.isArray(s.tasks))throw 0;S=s;S.wins=S.wins||{};S.months=S.months||{};S.celebrate=S.celebrate||"";save();toast("복원했어");render()}catch(_){toast("백업 파일이 아니야")}e.target.value=""};r.readAsText(f)};
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;openId=null;pickText="";render();window.scrollTo(0,0)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
 render();
